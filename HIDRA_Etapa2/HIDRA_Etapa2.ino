@@ -137,36 +137,56 @@ void setup() {
 }
 
 void loop() {
-  const uint32_t agora = millis();
-
   // Aquisicao (Etapa 1) -> eventos fisicos
   Hidra::atualizar();
+
   while (g_fis_n > 0) {
     const Hidra::EventoFisico e = g_fisicos[g_fis_ini];
     g_fis_ini = (uint8_t)((g_fis_ini + 1) % CAP_FISICOS);
     --g_fis_n;
     g_detector.entrada(converter(e), g_ocorrencias);
   }
-  g_detector.tick(agora, g_ocorrencias);
+
+  g_detector.tick(millis(), g_ocorrencias);
 
   // Orquestracao
   Ocorrencia oc;
-  while (g_ocorrencias.pop(oc)) g_orq.processar(oc, g_detector.estado());
-  if (g_agenda.verificar(g_param, agora)) {
-    g_orq.iniciarAtividade(StartTrigger::Schedule, g_detector.estado(), agora);
+  while (g_ocorrencias.pop(oc)) {
+    g_orq.processar(oc, g_detector.estado());
   }
-  g_orq.tick(agora, g_detector.estado());
+
+  if (g_agenda.verificar(g_param, millis())) {
+    g_orq.iniciarAtividade(
+      StartTrigger::Schedule,
+      g_detector.estado(),
+      millis()
+    );
+  }
+
+  g_orq.tick(millis(), g_detector.estado());
 
   // Atuacao
-  g_audio.tick(agora);
-  g_led.atualizar(g_orq.padraoLed(agora, g_detector.estado()), agora);
+  g_audio.tick(millis());
 
-  if (g_detector.estado().tara_suspeita && !g_tara_suspeita_avisada) {
+  const uint32_t agoraLed = millis();
+  g_led.atualizar(
+    g_orq.padraoLed(agoraLed, g_detector.estado()),
+    agoraLed
+  );
+
+  if (g_detector.estado().tara_suspeita &&
+      !g_tara_suspeita_avisada) {
     g_tara_suspeita_avisada = true;
-    g_saidas.registrarLocal("massa negativa estavel: tara feita com carga? usar 't' com a plataforma vazia");
+    g_saidas.registrarLocal(
+      "massa negativa estavel: tara feita com carga? usar 't' com a plataforma vazia"
+    );
   }
+
   if (g_fis_perdidos > 0) {
-    Serial.printf("AVISO: %lu eventos fisicos descartados (buffer cheio)\n", (unsigned long)g_fis_perdidos);
+    Serial.printf(
+      "AVISO: %lu eventos fisicos descartados (buffer cheio)\n",
+      (unsigned long)g_fis_perdidos
+    );
     g_fis_perdidos = 0;
   }
 
